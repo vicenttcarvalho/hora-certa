@@ -17,6 +17,65 @@ let pending = [];
 let alertTimer;
 let toastTimer;
 let notificationRegistration = null;
+let soundEnabled = storage.get('horaCertaSound', true) !== false;
+let audioContext = null;
+const playingTones = new Set();
+
+function updateSoundHelp(message) {
+  $('soundHelp').textContent = message || (!soundEnabled ? 'Som desativado.' : audioContext?.state === 'running' ? 'Som liberado nesta página. Volume, modo silencioso e segundo plano dependem do celular.' : 'Toque em “Testar som” para liberar o áudio nesta abertura da página.');
+}
+async function prepareAudio() {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) { updateSoundHelp('Este navegador não oferece áudio para o aviso na página.'); return false; }
+  try {
+    if (!audioContext || audioContext.state === 'closed') audioContext = new Context();
+    if (audioContext.state !== 'running') await audioContext.resume();
+    updateSoundHelp();
+    return audioContext.state === 'running';
+  } catch {
+    updateSoundHelp('O navegador bloqueou o áudio. Toque em “Testar som” e confira o volume do aparelho.');
+    return false;
+  }
+}
+function stopSound() {
+  for (const tone of playingTones) {
+    try { tone.stop(); } catch {}
+    tone.disconnect();
+  }
+  playingTones.clear();
+}
+function playSound(test = false) {
+  if (!soundEnabled || audioContext?.state !== 'running') { updateSoundHelp(); return false; }
+  stopSound();
+  try {
+    const start = audioContext.currentTime;
+    const notes = test ? 2 : 12;
+    for (let i = 0; i < notes; i++) {
+      const tone = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const at = start + i * 0.45;
+      tone.type = 'sine';
+      tone.frequency.setValueAtTime(i % 2 ? 1175 : 880, at);
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.18, at + 0.02);
+      gain.gain.linearRampToValueAtTime(0, at + 0.3);
+      tone.connect(gain);
+      gain.connect(audioContext.destination);
+      playingTones.add(tone);
+      tone.onended = () => { playingTones.delete(tone); tone.disconnect(); gain.disconnect(); };
+      tone.start(at);
+      tone.stop(at + 0.32);
+    }
+    return true;
+  } catch { stopSound(); updateSoundHelp('Não foi possível tocar. Tente novamente pelo botão “Testar som”.'); return false; }
+}
+function showAlert(event) {
+  $('alertTitle').textContent = event.title;
+  $('alertBody').textContent = event.body;
+  $('alertBanner').setAttribute('data-kind', event.type);
+  $('alertBanner').hidden = false;
+  playSound();
+}
 
 async function prepareNotifications() {
   if (!window.navigator?.serviceWorker || !window.isSecureContext) return;
@@ -55,6 +114,8 @@ function resetDay() {
   dailyFields.forEach(id => { $(id).value = ''; });
   sent = { date: activeDay, keys: [] };
   pending = [];
+  stopSound();
+  $('alertBanner').hidden = true;
   clearTimeout(alertTimer);
   save();
   return true;
@@ -109,7 +170,7 @@ function scheduleAlerts({ exit, lunchAlert, lunchReturn }) {
   clearTimeout(alertTimer);
   const now = Date.now();
   const events = [];
-  if (lunchAlert !== null) events.push({ type: 'almoco', minutes: lunchAlert, title: 'Seu almoço termina em 1 minuto', body: `Hora de voltar às ${fromMinutes(lunchReturn)}.` });
+  if (lunchAlert !== null) events.push({ type: 'almoco', minutes: lunchAlert, title: 'Almoço: falta 1 minuto', body: `Hora de voltar às ${fromMinutes(lunchReturn)}.` });
   if (exit !== null) events.push({ type: 'saida', minutes: exit, title: 'Hora de sair!', body: `Seu horário de saída chegou: ${fromMinutes(exit)}.` });
   // Retain a due event during edits so a suspended tab can still deliver it.
   const previousKeys = new Set(pending.map(event => event.key));
@@ -133,8 +194,14 @@ function checkAlerts() {
     // Avoid presenting an obsolete lunch countdown after the device wakes up.
     if (now - event.at >= (event.type === 'almoco' ? 60000 : 300000)) continue;
     showToast(`${event.title}. ${event.body}`);
+    showAlert(event);
     if ('Notification' in window && Notification.permission === 'granted') {
-      const options = { body: event.body, tag: `hora-certa-${event.type}` };
+      const options = {
+        body: event.body, tag: `hora-certa-${event.type}`,
+        icon: './icon-192.png?v=6', silent: !soundEnabled,
+        renotify: true, requireInteraction: true,
+        ...(soundEnabled ? { vibrate: [200, 100, 200] } : {})
+      };
       const reportFailure = () => { $('notifyHelp').textContent = 'Este navegador só permite o aviso dentro da página. Mantenha-a visível para acompanhar.'; };
       try {
         if (notificationRegistration) notificationRegistration.showNotification(event.title, options).catch(reportFailure);
@@ -149,6 +216,8 @@ function checkAlerts() {
 async function toggleAlerts() {
   if (enabled) {
     enabled = false;
+    stopSound();
+    $('alertBanner').hidden = true;
     storage.set('horaCertaAlerts', false);
     calculate();
     showToast('Avisos desativados.');
@@ -160,6 +229,8 @@ async function toggleAlerts() {
     return;
   }
   let permission = 'unavailable';
+  // Unlock audio directly from the button gesture, before the permission prompt.
+  if (soundEnabled) void prepareAudio();
   if ('Notification' in window && window.isSecureContext) {
     try { permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission; }
     catch { permission = 'unavailable'; }
@@ -188,6 +259,24 @@ function useNow(id) {
 $('useNow').addEventListener('click', () => useNow('actualEntry'));
 $('useLunchNow').addEventListener('click', () => useNow('lunchStart'));
 $('notifyBtn').addEventListener('click', toggleAlerts);
+$('soundToggle').checked = soundEnabled;
+$('soundToggle').addEventListener('change', () => {
+  soundEnabled = $('soundToggle').checked;
+  storage.set('horaCertaSound', soundEnabled);
+  if (soundEnabled) void prepareAudio();
+  else { stopSound(); updateSoundHelp(); }
+});
+$('testSoundBtn').addEventListener('click', async () => {
+  soundEnabled = true;
+  $('soundToggle').checked = true;
+  storage.set('horaCertaSound', true);
+  if (await prepareAudio()) playSound(true);
+});
+$('dismissAlertBtn').addEventListener('click', () => {
+  stopSound();
+  $('alertBanner').hidden = true;
+});
+updateSoundHelp();
 document.addEventListener('visibilitychange', () => { checkAlerts(); calculate(); });
 setInterval(() => { if (resetDay()) calculate(); else checkAlerts(); }, 15000);
 calculate();
