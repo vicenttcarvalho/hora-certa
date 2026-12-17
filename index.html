@@ -1,0 +1,329 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17102b">
+  <meta name="description" content="Calculadora automática de jornada de trabalho 5x2. Saiba seu horário de saída conforme sua entrada e intervalo.">
+  <title>Hora Certa — Calculadora de jornada</title>
+  <style>
+    :root {
+      --bg: #100b20;
+      --panel: #1b1430;
+      --panel-2: #241b3d;
+      --panel-3: #30234d;
+      --lime: #b7ff38;
+      --lime-2: #d0ff83;
+      --entry: #88d5ff;
+      --lunch: #ffc878;
+      --text: #f8f7fc;
+      --muted: #aaa2bf;
+      --line: rgba(255,255,255,.11);
+      --danger: #ff777e;
+      --purple: #8b6cff;
+      --shadow: 0 18px 50px rgba(0,0,0,.25);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--text);
+      background:
+        radial-gradient(ellipse at 15% -10%, rgba(112,75,190,.25), transparent 38%),
+        radial-gradient(ellipse at 100% 40%, rgba(90,55,150,.13), transparent 35%),
+        var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .app { width: min(100% - 32px, 1040px); margin: 0 auto; padding: 28px 0 46px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:28px; }
+    .brand { display:flex; align-items:center; gap:11px; }
+    .brand-mark {
+      width:42px; height:42px; border-radius:14px; display:grid; place-items:center;
+      color:#17102b; background:var(--lime); font-size:22px; font-weight:900;
+      box-shadow:0 0 26px rgba(183,255,56,.22);
+    }
+    .brand-name { font-weight:850; letter-spacing:-.6px; font-size:20px; }
+    .brand-sub { color:var(--muted); font-size:11px; margin-top:2px; }
+    .top-pill { border:1px solid rgba(183,255,56,.28); color:var(--lime-2); background:rgba(183,255,56,.08); border-radius:99px; padding:8px 13px; font-size:12px; font-weight:700; }
+    .intro { margin-bottom:22px; }
+    .eyebrow { color:var(--lime); text-transform:uppercase; letter-spacing:1.6px; font-size:10px; font-weight:800; }
+    h1 { margin:8px 0 7px; font-size:clamp(25px,4vw,36px); letter-spacing:-1.3px; }
+    .intro p { margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
+    .main-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr); gap:18px; align-items:start; }
+    .card { background:linear-gradient(145deg, rgba(39,29,65,.97), rgba(25,19,44,.98)); border:1px solid var(--line); border-radius:22px; padding:22px; box-shadow:var(--shadow); }
+    .card-head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:18px; }
+    .card-title { font-size:15px; font-weight:800; letter-spacing:-.2px; }
+    .card-note { color:var(--muted); font-size:11px; margin-top:4px; }
+    .section-tag { color:var(--lime); background:rgba(183,255,56,.1); border-radius:99px; padding:6px 9px; font-size:10px; font-weight:800; white-space:nowrap; }
+    .field-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .field { min-width:0; }
+    label { display:block; color:#d8d2e5; font-size:12px; font-weight:650; margin:0 0 7px; }
+    .input-wrap { position:relative; }
+    input[type="time"], input[type="number"] {
+      width:100%; min-height:47px; color:var(--text); background:#130e24;
+      border:1px solid rgba(255,255,255,.13); border-radius:12px; padding:10px 12px; outline:none;
+      color-scheme:dark; transition:border .18s, box-shadow .18s;
+    }
+    input:focus { border-color:var(--lime); box-shadow:0 0 0 3px rgba(183,255,56,.1); }
+    .field-hint { color:var(--muted); font-size:10px; margin-top:6px; line-height:1.4; }
+    .separator { height:1px; background:var(--line); margin:20px 0; }
+    .arrival-panel { background:rgba(183,255,56,.055); border:1px solid rgba(183,255,56,.2); border-radius:16px; padding:15px; }
+    .arrival-panel label { color:var(--lime-2); }
+    .arrival-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; }
+    .arrival-row input { font-size:19px; font-weight:800; }
+    .now-btn { height:47px; border:1px solid rgba(183,255,56,.3); background:rgba(183,255,56,.1); color:var(--lime); padding:0 13px; border-radius:12px; font-size:11px; font-weight:800; }
+    .result-card { overflow:hidden; position:relative; background:linear-gradient(145deg,#3a2865,#211638 75%); }
+    .result-card:before { content:""; position:absolute; pointer-events:none; width:210px; height:210px; right:-95px; top:-100px; border-radius:50%; background:rgba(183,255,56,.09); }
+    .result-label { color:#d7cdef; font-size:12px; font-weight:700; }
+    .result-time { color:var(--lime); font-size:clamp(46px,7vw,66px); font-weight:900; letter-spacing:-3px; line-height:1.12; margin:12px 0 8px; text-shadow:0 0 32px rgba(183,255,56,.12); }
+    .result-caption { color:#c4bad9; font-size:12px; }
+    .status { display:inline-flex; align-items:center; gap:7px; margin-top:18px; padding:8px 11px; border-radius:99px; background:rgba(183,255,56,.12); color:var(--lime-2); font-size:11px; font-weight:750; }
+    .status-dot { width:7px; height:7px; background:var(--lime); border-radius:50%; box-shadow:0 0 9px var(--lime); }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:17px; }
+    .stat { background:rgba(12,8,24,.28); border:1px solid rgba(255,255,255,.08); padding:13px; border-radius:14px; }
+    .stat-label { color:#bdb2d2; font-size:10px; }
+    .stat-value { margin-top:6px; font-weight:850; font-size:17px; }
+    .stat-value small { font-size:10px; color:#bdb2d2; font-weight:600; }
+    .notify-btn {
+      width:100%; border:0; border-radius:13px; background:var(--lime); color:#17102b;
+      font-weight:900; padding:14px 16px; margin-top:17px; transition:transform .15s, filter .15s;
+    }
+    .notify-btn:hover { filter:brightness(1.05); transform:translateY(-1px); }
+    .notify-btn:active { transform:translateY(0); }
+    .notify-help { color:#bdb2d2; font-size:10px; line-height:1.5; margin:9px 2px 0; }
+    .timeline { margin-top:18px; }
+    .timeline-title { font-size:12px; font-weight:800; margin-bottom:12px; }
+    .timeline-item { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+    .timeline-item:last-child { border:0; }
+    .timeline-icon { width:29px; height:29px; display:grid; place-items:center; border-radius:10px; background:rgba(255,255,255,.08); font-size:13px; }
+    .timeline-text { flex:1; color:#d6d0e2; font-size:11px; }
+    .timeline-time { color:var(--text); font-size:12px; font-weight:800; }
+    .footnote { color:#827995; font-size:10px; line-height:1.6; margin:20px 2px 0; }
+    .toast { position:fixed; bottom:20px; left:50%; transform:translate(-50%,20px); opacity:0; pointer-events:none; background:#f4ffe2; color:#17102b; border-radius:12px; padding:12px 16px; font-size:12px; font-weight:800; box-shadow:var(--shadow); transition:.25s; z-index:10; width:max-content; max-width:calc(100% - 32px); }
+    .toast.show { opacity:1; transform:translate(-50%,0); }
+    .warning { color:var(--danger)!important; }
+    @media (max-width:760px) {
+      .app { width:min(100% - 24px, 520px); padding-top:19px; }
+      header { margin-bottom:24px; }
+      .main-grid { grid-template-columns:1fr; }
+      .card { padding:18px; }
+    }
+    .daily-card { border-color:rgba(183,255,56,.22); }
+    .daily-fields { display:grid; gap:14px; }
+    .daily-fields input { font-size:22px; font-weight:750; min-height:48px; height:48px; }
+    .daily-fields label { display:flex; align-items:center; gap:7px; font-size:13px; color:var(--accent); }
+    .daily-fields .now-btn { display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; height:48px; padding:0 12px; font-size:12px; color:var(--accent); background:var(--accent-bg); border-color:var(--accent-border); }
+    .icon { width:18px; height:18px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .field-entry, .timeline-entry { --accent:var(--entry); --accent-bg:rgba(136,213,255,.09); --accent-border:rgba(136,213,255,.25); }
+    .field-lunch, .timeline-lunch { --accent:var(--lunch); --accent-bg:rgba(255,200,120,.09); --accent-border:rgba(255,200,120,.25); }
+    .timeline-exit { --accent:var(--lime); --accent-bg:rgba(183,255,56,.09); }
+    .daily-fields input { border-color:var(--accent-border); }
+    .daily-fields input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-bg); }
+    .timeline-item .timeline-icon { color:var(--accent); background:var(--accent-bg); }
+    .timeline-item .timeline-time { color:var(--accent); }
+    .result-label { display:flex; align-items:center; gap:8px; color:var(--lime-2); }
+    .result-label .icon { width:20px; height:20px; }
+    .daily-fields .field-hint { font-size:12px; line-height:1.6; }
+    .lunch-preview { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+    .lunch-preview span { display:inline-flex; align-items:center; gap:5px; padding:5px 8px; background:rgba(255,200,120,.07); border-radius:8px; color:#ddc7a8; font-size:11px; }
+    .lunch-preview .icon { width:13px; height:13px; color:var(--lunch); }
+    .lunch-preview strong { color:var(--lunch); }
+    .daily-card .card-head { margin-bottom:14px; }
+    .compact-hint { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+    .settings-card { margin-top:18px; padding:0; overflow:hidden; }
+    .settings-card summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:20px; cursor:pointer; list-style:none; min-height:72px; }
+    .settings-card summary::-webkit-details-marker { display:none; }
+    .settings-card summary::after { content:'+'; color:var(--lime); font-size:24px; }
+    .settings-card[open] summary::after { content:'−'; }
+    .settings-card summary:focus-visible, button:focus-visible { outline:2px solid var(--lime); outline-offset:4px; }
+    .settings-content { padding:0 20px 20px; }
+    .settings-card .field-hint, .footnote { font-size:12px; }
+    .notify-help { font-size:12px; }
+    .result-caption { line-height:1.6; }
+    .result-time { font-variant-numeric:tabular-nums; }
+    .day-note { color:var(--muted); font-size:11px; line-height:1.5; margin:18px 2px 0; }
+    .card-note { line-height:1.5; }
+    .stat-label, .timeline-text, .timeline-time { font-size:12px; }
+    .toast { bottom:max(20px, env(safe-area-inset-bottom)); }
+    [hidden] { display:none!important; }
+    @media (max-width:760px) {
+      .intro { margin-bottom:20px; }
+      h1 { font-size:30px; }
+      .main-grid { gap:16px; }
+      .main-grid > div { display:contents; }
+      .main-grid > aside { order:1; min-width:0; }
+      .settings-card { order:2; margin-top:0; }
+      .day-note { order:3; margin-top:0; }
+      .daily-card { padding:14px; border-radius:18px; }
+      .daily-card .card-head { margin-bottom:12px; }
+      .daily-card .card-title { font-size:14px; }
+      .daily-card .section-tag { padding:4px 7px; font-size:9px; }
+      .daily-fields { gap:12px; }
+      .daily-fields label { font-size:12px; margin-bottom:6px; }
+      .daily-fields .arrival-row { grid-template-columns:minmax(0,1fr) 44px; gap:8px; }
+      .daily-fields .now-btn { width:44px; min-height:44px; height:44px; padding:0; }
+      .daily-fields .now-btn span { display:none; }
+      .daily-fields .field-hint { font-size:11px; margin-top:5px; line-height:1.4; }
+      .result-time { font-size:64px; }
+      .settings-card summary { padding:18px; }
+      .settings-content { padding:0 18px 18px; }
+      input[type="time"], input[type="number"] { min-width:0; max-width:100%; font-size:16px; }
+      .daily-fields input { font-size:20px; min-height:44px; height:44px; padding:7px 10px; border-radius:10px; }
+      .notify-btn { min-height:52px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *, *::before, *::after { transition:none!important; }
+    }
+    @media (max-width:390px) {
+      .brand-sub { font-size:10px; }
+    }
+    @media (max-width:390px) {
+      .field-grid { grid-template-columns:1fr; gap:12px; }
+      .top-pill { font-size:10px; padding:7px 9px; }
+      .arrival-row { grid-template-columns:1fr; }
+      .now-btn { width:100%; }
+    }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute;overflow:hidden">
+    <symbol id="icon-entry" viewBox="0 0 24 24"><path d="M14 4h6v16h-6M3 12h12m-5-5 5 5-5 5"/></symbol>
+    <symbol id="icon-lunch" viewBox="0 0 24 24"><path d="M4 8h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8Zm12 1h2a3 3 0 1 1 0 6h-2M8 3v2m4-2v2M3 22h15"/></symbol>
+    <symbol id="icon-exit" viewBox="0 0 24 24"><path d="M10 4H4v16h6m1-8h10m-5-5 5 5-5 5"/></symbol>
+    <symbol id="icon-now" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+  </svg>
+  <main class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">↗</div>
+        <div>
+          <div class="brand-name">hora certa</div>
+          <div class="brand-sub">Sua jornada, sem complicação</div>
+        </div>
+      </div>
+      <div class="top-pill">ESCALA 5×2</div>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">Calculadora de jornada</div>
+      <h1>Que horas posso sair?</h1>
+      <p>Preencha seus horários de hoje. A gente faz as contas.</p>
+    </section>
+
+    <div class="main-grid">
+      <div>
+        <section class="card daily-card">
+          <div class="card-head">
+            <div class="card-title">Seus horários de hoje</div>
+            <span class="section-tag">HOJE</span>
+          </div>
+          <div class="daily-fields">
+            <div class="field field-entry">
+              <label for="actualEntry"><svg class="icon" aria-hidden="true"><use href="#icon-entry"/></svg>Seu horário de entrada hoje</label>
+              <div class="arrival-row">
+                <input id="actualEntry" type="time" aria-describedby="entryHint">
+                <button class="now-btn" id="useNow" type="button" title="Usar hora atual como entrada" aria-label="Usar hora atual como entrada"><svg class="icon" aria-hidden="true"><use href="#icon-now"/></svg><span>Agora</span></button>
+              </div>
+              <div class="compact-hint" id="entryHint">Sua saída aparece assim que você informar a entrada.</div>
+            </div>
+            <div class="field field-lunch">
+              <label for="lunchStart"><svg class="icon" aria-hidden="true"><use href="#icon-lunch"/></svg>Seu horário de almoço hoje</label>
+              <div class="arrival-row">
+                <input id="lunchStart" type="time" aria-describedby="lunchHint">
+                <button class="now-btn" id="useLunchNow" type="button" title="Usar hora atual como início do almoço" aria-label="Usar hora atual como início do almoço"><svg class="icon" aria-hidden="true"><use href="#icon-now"/></svg><span>Agora</span></button>
+              </div>
+              <div class="field-hint" id="lunchHint">Aviso 1 minuto antes de terminar seu intervalo.</div>
+              <div class="lunch-preview"><span><svg class="icon" aria-hidden="true"><use href="#icon-lunch"/></svg>Retorno <strong id="lunchReturn">—</strong></span><span><svg class="icon" aria-hidden="true"><use href="#icon-bell"/></svg>Aviso <strong id="lunchAlert">—</strong></span></div>
+            </div>
+          </div>
+        </section>
+        <details class="card settings-card">
+        <summary>
+          <div>
+            <div class="card-title">Configurações da jornada</div>
+            <div class="card-note" id="settingsSummary">09:00 → 18:24 · 1h de almoço · 10min de tolerância</div>
+          </div>
+        </summary>
+        <div class="settings-content">
+        <div class="field-grid">
+          <div class="field">
+            <label for="plannedEntry">Entrada prevista</label>
+            <input id="plannedEntry" type="time" value="09:00">
+            <div class="field-hint">Início padrão da jornada.</div>
+          </div>
+          <div class="field">
+            <label for="tolerance">Tolerância de atraso (min)</label>
+            <input id="tolerance" type="number" min="0" max="180" step="1" value="10">
+            <div class="field-hint">Limite de minutos somados à saída.</div>
+          </div>
+          <div class="field">
+            <label for="lunchDuration">Tempo de almoço (min)</label>
+            <input id="lunchDuration" type="number" min="0" max="300" step="5" value="60">
+            <div class="field-hint">Duração do intervalo.</div>
+          </div>
+          <div class="field">
+            <label for="plannedExit">Saída prevista padrão</label>
+            <input id="plannedExit" type="time" value="18:24">
+            <div class="field-hint">Saída entrando no horário previsto.</div>
+          </div>
+        </div>
+
+        <p class="footnote" id="ruleNote">O atraso soma à saída até o limite da tolerância. Depois disso, a saída permanece no limite configurado.</p>
+        </div>
+        </details>
+        <p class="day-note">Seus horários ficam salvos neste navegador apenas para hoje. As configurações da jornada continuam salvas para os próximos dias.</p>
+      </div>
+
+      <aside>
+        <section class="card result-card">
+          <div class="result-label"><svg class="icon" aria-hidden="true"><use href="#icon-exit"/></svg>SEU HORÁRIO DE SAÍDA HOJE</div>
+          <div class="result-time" id="exitTime" role="status" aria-live="polite">--:--</div>
+          <div class="result-caption" id="resultCaption">Informe sua entrada para calcular a saída.</div>
+          <div class="status" id="status"><span class="status-dot"></span><span id="statusText">No horário</span></div>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-label">Jornada padrão</div>
+              <div class="stat-value" id="workDuration">8h 24min</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Atraso na entrada</div>
+              <div class="stat-value" id="lateDuration">0min</div>
+            </div>
+          </div>
+          <button class="notify-btn" id="notifyBtn" type="button">Ativar avisos de almoço e saída</button>
+          <p class="notify-help" id="notifyHelp">Aviso 1 minuto antes do fim do almoço e na hora de sair. Mantenha a página aberta; com o celular bloqueado, o navegador pode atrasar os avisos.</p>
+        </section>
+
+        <section class="card timeline">
+          <div class="timeline-title">Resumo do seu dia</div>
+          <div class="timeline-item timeline-entry">
+            <div class="timeline-icon"><svg class="icon" aria-hidden="true"><use href="#icon-entry"/></svg></div>
+            <div class="timeline-text">Entrada real</div>
+            <div class="timeline-time" id="summaryEntry">09:00</div>
+          </div>
+          <div class="timeline-item timeline-lunch">
+            <div class="timeline-icon"><svg class="icon" aria-hidden="true"><use href="#icon-lunch"/></svg></div>
+            <div class="timeline-text">Início do almoço</div>
+            <div class="timeline-time" id="summaryLunch">12:00</div>
+          </div>
+          <div class="timeline-item timeline-lunch">
+            <div class="timeline-icon"><svg class="icon" aria-hidden="true"><use href="#icon-now"/></svg></div>
+            <div class="timeline-text">Retorno do almoço</div>
+            <div class="timeline-time" id="summaryReturn">13:00</div>
+          </div>
+          <div class="timeline-item timeline-exit">
+            <div class="timeline-icon"><svg class="icon" aria-hidden="true"><use href="#icon-exit"/></svg></div>
+            <div class="timeline-text">Saída calculada</div>
+            <div class="timeline-time" id="summaryExit">18:24</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
+
